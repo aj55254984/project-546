@@ -1,7 +1,7 @@
 const { spawn } = require('child_process');
 
 const CHANNEL_URL = 'https://www.youtube.com/@chjugendforscht/videos';
-const MAX_VIDEOS   = 20;  // how many videos to rank
+const MAX_VIDEOS   = 105; // all competition entries
 
 function runYtDlp(args) {
   return new Promise((resolve, reject) => {
