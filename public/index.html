@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Video Likes Ranking</title>
+  <title>CH Jugend forscht – Video Likes Ranking</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -12,24 +12,46 @@
       background: #0f0f0f;
       color: #f1f1f1;
       min-height: 100vh;
-      padding: 24px 16px;
+      padding: 24px 16px 48px;
     }
 
     header {
-      text-align: center;
-      margin-bottom: 32px;
+      max-width: 720px;
+      margin: 0 auto 28px;
     }
 
-    header h1 {
-      font-size: 2rem;
+    .header-top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .channel-logo {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #222;
+    }
+
+    .header-titles h1 {
+      font-size: 1.4rem;
       font-weight: 700;
-      letter-spacing: -0.5px;
     }
 
-    header p {
+    .header-titles p {
       color: #aaa;
-      margin-top: 6px;
-      font-size: 0.9rem;
+      font-size: 0.85rem;
+      margin-top: 2px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 14px;
+      flex-wrap: wrap;
     }
 
     #status {
@@ -37,10 +59,9 @@
       align-items: center;
       gap: 6px;
       font-size: 0.8rem;
-      padding: 4px 10px;
+      padding: 5px 12px;
       border-radius: 999px;
       background: #1a1a1a;
-      margin-top: 10px;
     }
 
     #status .dot {
@@ -49,13 +70,65 @@
       border-radius: 50%;
       background: #555;
       transition: background 0.3s;
+      flex-shrink: 0;
+    }
+    #status.live .dot      { background: #22c55e; animation: pulse 1.5s infinite; }
+    #status.fetching .dot  { background: #f59e0b; animation: pulse 0.8s infinite; }
+    #status.error .dot     { background: #ef4444; }
+    #status.offline .dot   { background: #555; }
+
+    @keyframes pulse {
+      0%,100% { opacity: 1; }
+      50%      { opacity: 0.3; }
     }
 
-    #status.connected .dot { background: #22c55e; }
-    #status.disconnected .dot { background: #ef4444; }
+    #refresh-btn {
+      background: #1f1f1f;
+      border: 1px solid #333;
+      border-radius: 8px;
+      color: #f1f1f1;
+      font-size: 0.82rem;
+      padding: 5px 14px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    #refresh-btn:hover:not(:disabled) { background: #2a2a2a; }
+    #refresh-btn:disabled { opacity: 0.4; cursor: default; }
 
+    .last-update {
+      font-size: 0.78rem;
+      color: #666;
+    }
+
+    /* Progress bar */
+    #progress-wrap {
+      max-width: 720px;
+      margin: 0 auto 18px;
+      display: none;
+    }
+    #progress-wrap.visible { display: block; }
+    .progress-label {
+      font-size: 0.78rem;
+      color: #aaa;
+      margin-bottom: 6px;
+    }
+    .progress-bar-bg {
+      height: 4px;
+      background: #222;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #6366f1, #818cf8);
+      border-radius: 2px;
+      transition: width 0.4s ease;
+      width: 0%;
+    }
+
+    /* Cards */
     #ranking {
-      max-width: 680px;
+      max-width: 720px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
@@ -64,59 +137,87 @@
 
     .card {
       display: grid;
-      grid-template-columns: 42px 52px 1fr auto;
+      grid-template-columns: 40px 120px 1fr auto;
       align-items: center;
       gap: 14px;
       background: #1a1a1a;
       border-radius: 12px;
-      padding: 14px 18px;
+      padding: 12px 16px;
       border: 1px solid transparent;
-      transition: transform 0.35s ease, background 0.35s ease, border-color 0.35s ease;
-      position: relative;
-      overflow: hidden;
+      text-decoration: none;
+      color: inherit;
+      transition: background 0.3s, border-color 0.3s, transform 0.35s ease;
     }
 
-    .card.rank-1 { border-color: #f59e0b33; background: #1c1a12; }
-    .card.rank-2 { border-color: #9ca3af33; background: #161718; }
-    .card.rank-3 { border-color: #b45309aa; background: #1a1410; }
+    .card:hover { background: #222; }
+    .card.rank-1 { border-color: #f59e0b44; background: #1c1b10; }
+    .card.rank-2 { border-color: #9ca3af33; background: #181a1c; }
+    .card.rank-3 { border-color: #b4530944; background: #1b1510; }
 
     .card.flash {
-      background: #1e2d1e;
-      border-color: #22c55e44;
+      animation: flash-anim 0.6s ease;
+    }
+    @keyframes flash-anim {
+      0%   { background: #1e2d1e; }
+      100% { background: inherit; }
     }
 
     .rank-badge {
-      font-size: 1.25rem;
+      font-size: 1.15rem;
       font-weight: 800;
       text-align: center;
-      color: #aaa;
+      color: #666;
+      min-width: 36px;
     }
     .card.rank-1 .rank-badge { color: #f59e0b; }
-    .card.rank-2 .rank-badge { color: #d1d5db; }
-    .card.rank-3 .rank-badge { color: #b45309; }
+    .card.rank-2 .rank-badge { color: #c0c0c0; }
+    .card.rank-3 .rank-badge { color: #cd7f32; }
 
-    .thumbnail {
-      font-size: 2rem;
-      text-align: center;
+    .thumbnail-wrap {
+      width: 120px;
+      height: 68px;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #222;
+      flex-shrink: 0;
+    }
+    .thumbnail-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .thumb-placeholder {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.8rem;
     }
 
     .info { min-width: 0; }
     .info .title {
-      font-size: 0.95rem;
+      font-size: 0.9rem;
       font-weight: 600;
-      white-space: nowrap;
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
       overflow: hidden;
-      text-overflow: ellipsis;
     }
-
+    .info .meta {
+      font-size: 0.76rem;
+      color: #888;
+      margin-top: 4px;
+    }
     .bar-wrap {
-      height: 4px;
+      height: 3px;
       background: #2a2a2a;
       border-radius: 2px;
       margin-top: 6px;
       overflow: hidden;
     }
-
     .bar {
       height: 100%;
       border-radius: 2px;
@@ -127,139 +228,210 @@
 
     .likes-col {
       text-align: right;
-      min-width: 90px;
+      white-space: nowrap;
     }
-
     .likes-count {
-      font-size: 1.15rem;
+      font-size: 1.05rem;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
     }
-
-    .like-btn {
-      margin-top: 4px;
-      background: #2a2a2a;
-      border: none;
-      border-radius: 6px;
-      color: #f1f1f1;
-      font-size: 0.78rem;
-      padding: 4px 10px;
-      cursor: pointer;
-      transition: background 0.2s;
-      white-space: nowrap;
+    .likes-label {
+      font-size: 0.72rem;
+      color: #666;
     }
-    .like-btn:hover { background: #3a3a3a; }
-    .like-btn:active { background: #22c55e44; }
 
-    @media (max-width: 480px) {
-      .card { grid-template-columns: 36px 40px 1fr auto; gap: 10px; padding: 12px; }
-      .thumbnail { font-size: 1.5rem; }
+    /* Empty / loading state */
+    #empty {
+      text-align: center;
+      padding: 60px 20px;
+      color: #555;
+    }
+    #empty p { margin-top: 8px; font-size: 0.9rem; }
+
+    @media (max-width: 540px) {
+      .card { grid-template-columns: 32px 90px 1fr auto; gap: 10px; padding: 10px 12px; }
+      .thumbnail-wrap { width: 90px; height: 51px; }
+    }
+    @media (max-width: 380px) {
+      .card { grid-template-columns: 30px 1fr auto; }
+      .thumbnail-wrap { display: none; }
     }
   </style>
 </head>
 <body>
   <header>
-    <h1>📊 Video Likes Ranking</h1>
-    <p>Echtzeit-Ranking – aktualisiert sich automatisch</p>
-    <div id="status" class="disconnected">
-      <span class="dot"></span>
-      <span id="status-text">Verbinde…</span>
+    <div class="header-top">
+      <div class="header-titles">
+        <h1>CH Jugend forscht</h1>
+        <p>Video Likes Ranking · <a href="https://youtube.com/@chjugendforscht" target="_blank" rel="noopener" style="color:#6366f1">@chjugendforscht</a></p>
+      </div>
+    </div>
+    <div class="toolbar">
+      <div id="status" class="offline">
+        <span class="dot"></span>
+        <span id="status-text">Verbinde…</span>
+      </div>
+      <button id="refresh-btn" onclick="triggerRefresh()">↻ Aktualisieren</button>
+      <span class="last-update" id="last-update"></span>
     </div>
   </header>
 
-  <div id="ranking"></div>
+  <div id="progress-wrap">
+    <div class="progress-label" id="progress-label">Lade Videos…</div>
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="progress-bar"></div>
+    </div>
+  </div>
+
+  <div id="ranking">
+    <div id="empty">
+      <div style="font-size:2.5rem">📡</div>
+      <p>Verbinde mit Server…</p>
+    </div>
+  </div>
 
   <script>
-    const rankingEl = document.getElementById('ranking');
-    const statusEl  = document.getElementById('status');
-    const statusTxt = document.getElementById('status-text');
+    const rankingEl   = document.getElementById('ranking');
+    const statusEl    = document.getElementById('status');
+    const statusTxt   = document.getElementById('status-text');
+    const lastUpdEl   = document.getElementById('last-update');
+    const refreshBtn  = document.getElementById('refresh-btn');
+    const progressWrap = document.getElementById('progress-wrap');
+    const progressBar  = document.getElementById('progress-bar');
+    const progressLbl  = document.getElementById('progress-label');
 
-    let maxLikes = 1;
-    let prevRanks = {};   // id → rank (to detect position changes)
-    let prevLikes = {};   // id → likes (to detect new likes)
+    let prevLikes = {};
 
     function fmt(n) {
-      return n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n);
+      if (!n) return '–';
+      if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + ' Mio.';
+      if (n >= 1_000)     return (n / 1_000).toFixed(1) + 'k';
+      return String(n);
     }
 
-    function setStatus(connected) {
-      statusEl.className = connected ? 'connected' : 'disconnected';
-      statusTxt.textContent = connected ? 'Live' : 'Getrennt – verbinde neu…';
+    function fmtDate(iso) {
+      if (!iso) return '';
+      // YYYYMMDD → DD.MM.YYYY
+      if (/^\d{8}$/.test(iso)) {
+        return iso.slice(6) + '.' + iso.slice(4, 6) + '.' + iso.slice(0, 4);
+      }
+      return new Date(iso).toLocaleDateString('de-DE');
     }
 
-    function likeVideo(id) {
-      fetch(`/api/like/${id}`, { method: 'POST' }).catch(() => {});
+    function setStatus(cls, text) {
+      statusEl.className = cls;
+      statusTxt.textContent = text;
     }
 
-    function render(ranking) {
-      maxLikes = ranking[0]?.likes || 1;
+    function setProgress(done, total) {
+      if (!total) { progressWrap.classList.remove('visible'); return; }
+      progressWrap.classList.add('visible');
+      progressLbl.textContent = `Lade Videos… ${done} / ${total}`;
+      progressBar.style.width = `${Math.round((done / total) * 100)}%`;
+    }
 
-      // Build a map for fast lookup
-      const byId = Object.fromEntries(ranking.map(v => [v.id, v]));
+    function handleState(msg) {
+      refreshBtn.disabled = msg.state === 'fetching';
+      if (msg.state === 'fetching') {
+        setStatus('fetching', `Lade… ${msg.progress?.done || 0}/${msg.progress?.total || '?'}`);
+        setProgress(msg.progress?.done, msg.progress?.total);
+      } else if (msg.state === 'error') {
+        setStatus('error', 'Fehler beim Laden');
+        progressWrap.classList.remove('visible');
+        console.error(msg.error);
+      } else {
+        setStatus('live', 'Live');
+        progressWrap.classList.remove('visible');
+      }
+    }
+
+    function render(ranking, lastUpdate) {
+      if (!ranking || ranking.length === 0) {
+        rankingEl.innerHTML = `<div id="empty"><div style="font-size:2.5rem">⏳</div><p>Daten werden geladen…</p></div>`;
+        return;
+      }
+
+      const maxLikes = ranking[0]?.likes || 1;
+
+      // Remove empty placeholder
+      const emptyEl = document.getElementById('empty');
+      if (emptyEl) emptyEl.remove();
 
       ranking.forEach(video => {
         const cardId = `card-${video.id}`;
         let card = document.getElementById(cardId);
+        const gotLike = card && prevLikes[video.id] !== undefined && prevLikes[video.id] !== video.likes;
 
-        const isNew   = !card;
-        const moved   = !isNew && prevRanks[video.id] !== video.rank;
-        const gotLike = !isNew && prevLikes[video.id] !== video.likes;
-
-        if (isNew) {
-          card = document.createElement('div');
+        if (!card) {
+          card = document.createElement('a');
           card.id = cardId;
+          card.href = video.url || `https://www.youtube.com/watch?v=${video.id}`;
+          card.target = '_blank';
+          card.rel = 'noopener';
           card.className = 'card';
           card.innerHTML = `
             <div class="rank-badge"></div>
-            <div class="thumbnail">${video.thumbnail}</div>
+            <div class="thumbnail-wrap">
+              ${video.thumbnail
+                ? `<img src="${video.thumbnail}" alt="" loading="lazy" onerror="this.parentElement.innerHTML='<div class=\\'thumb-placeholder\\'>▶</div>'">`
+                : `<div class="thumb-placeholder">▶</div>`}
+            </div>
             <div class="info">
-              <div class="title">${video.title}</div>
+              <div class="title"></div>
+              <div class="meta"></div>
               <div class="bar-wrap"><div class="bar"></div></div>
             </div>
             <div class="likes-col">
               <div class="likes-count"></div>
-              <button class="like-btn" onclick="likeVideo(${video.id})">👍 Like</button>
+              <div class="likes-label">👍 Likes</div>
             </div>
           `;
           rankingEl.appendChild(card);
         }
 
-        // Update rank class
+        if (gotLike) card.classList.add('flash');
+        setTimeout(() => card.classList.remove('flash'), 700);
+
         card.className = `card rank-${video.rank}`;
-
-        // Flash on new like
-        if (gotLike) {
-          card.classList.add('flash');
-          setTimeout(() => card.classList.remove('flash'), 600);
-        }
-
         card.querySelector('.rank-badge').textContent = `#${video.rank}`;
+        card.querySelector('.title').textContent = video.title;
+        card.querySelector('.meta').textContent =
+          [video.published ? fmtDate(video.published) : '', video.views ? fmt(video.views) + ' Views' : '']
+          .filter(Boolean).join(' · ');
         card.querySelector('.bar').style.width = `${(video.likes / maxLikes) * 100}%`;
         card.querySelector('.likes-count').textContent = fmt(video.likes);
 
-        prevRanks[video.id] = video.rank;
         prevLikes[video.id] = video.likes;
       });
 
-      // Reorder DOM to match ranking
+      // Reorder DOM to match rank order
       ranking.forEach(video => {
         const card = document.getElementById(`card-${video.id}`);
-        rankingEl.appendChild(card); // moves to end in rank order
+        if (card) rankingEl.appendChild(card);
       });
+
+      if (lastUpdate) {
+        lastUpdEl.textContent = 'Stand: ' + new Date(lastUpdate).toLocaleTimeString('de-DE');
+      }
+    }
+
+    function triggerRefresh() {
+      fetch('/api/refresh', { method: 'POST' });
     }
 
     function connect() {
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       const ws = new WebSocket(`${proto}://${location.host}`);
 
-      ws.addEventListener('open', () => setStatus(true));
+      ws.addEventListener('open', () => setStatus('live', 'Verbunden'));
       ws.addEventListener('close', () => {
-        setStatus(false);
+        setStatus('offline', 'Getrennt – verbinde neu…');
         setTimeout(connect, 2000);
       });
       ws.addEventListener('message', e => {
         const msg = JSON.parse(e.data);
-        if (msg.type === 'ranking') render(msg.data);
+        if (msg.type === 'ranking') render(msg.ranking, msg.lastUpdate);
+        if (msg.type === 'state')   handleState(msg);
       });
     }
 
