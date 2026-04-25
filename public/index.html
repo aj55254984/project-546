@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Video Likes Ranking</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f0f0f;
+      color: #f1f1f1;
+      min-height: 100vh;
+      padding: 24px 16px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    header p {
+      color: #aaa;
+      margin-top: 6px;
+      font-size: 0.9rem;
+    }
+
+    #status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #1a1a1a;
+      margin-top: 10px;
+    }
+
+    #status .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #555;
+      transition: background 0.3s;
+    }
+
+    #status.connected .dot { background: #22c55e; }
+    #status.disconnected .dot { background: #ef4444; }
+
+    #ranking {
+      max-width: 680px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card {
+      display: grid;
+      grid-template-columns: 42px 52px 1fr auto;
+      align-items: center;
+      gap: 14px;
+      background: #1a1a1a;
+      border-radius: 12px;
+      padding: 14px 18px;
+      border: 1px solid transparent;
+      transition: transform 0.35s ease, background 0.35s ease, border-color 0.35s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card.rank-1 { border-color: #f59e0b33; background: #1c1a12; }
+    .card.rank-2 { border-color: #9ca3af33; background: #161718; }
+    .card.rank-3 { border-color: #b45309aa; background: #1a1410; }
+
+    .card.flash {
+      background: #1e2d1e;
+      border-color: #22c55e44;
+    }
+
+    .rank-badge {
+      font-size: 1.25rem;
+      font-weight: 800;
+      text-align: center;
+      color: #aaa;
+    }
+    .card.rank-1 .rank-badge { color: #f59e0b; }
+    .card.rank-2 .rank-badge { color: #d1d5db; }
+    .card.rank-3 .rank-badge { color: #b45309; }
+
+    .thumbnail {
+      font-size: 2rem;
+      text-align: center;
+    }
+
+    .info { min-width: 0; }
+    .info .title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bar-wrap {
+      height: 4px;
+      background: #2a2a2a;
+      border-radius: 2px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+
+    .bar {
+      height: 100%;
+      border-radius: 2px;
+      background: linear-gradient(90deg, #6366f1, #818cf8);
+      transition: width 0.6s ease;
+    }
+    .card.rank-1 .bar { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+
+    .likes-col {
+      text-align: right;
+      min-width: 90px;
+    }
+
+    .likes-count {
+      font-size: 1.15rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .like-btn {
+      margin-top: 4px;
+      background: #2a2a2a;
+      border: none;
+      border-radius: 6px;
+      color: #f1f1f1;
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      cursor: pointer;
+      transition: background 0.2s;
+      white-space: nowrap;
+    }
+    .like-btn:hover { background: #3a3a3a; }
+    .like-btn:active { background: #22c55e44; }
+
+    @media (max-width: 480px) {
+      .card { grid-template-columns: 36px 40px 1fr auto; gap: 10px; padding: 12px; }
+      .thumbnail { font-size: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📊 Video Likes Ranking</h1>
+    <p>Echtzeit-Ranking – aktualisiert sich automatisch</p>
+    <div id="status" class="disconnected">
+      <span class="dot"></span>
+      <span id="status-text">Verbinde…</span>
+    </div>
+  </header>
+
+  <div id="ranking"></div>
+
+  <script>
+    const rankingEl = document.getElementById('ranking');
+    const statusEl  = document.getElementById('status');
+    const statusTxt = document.getElementById('status-text');
+
+    let maxLikes = 1;
+    let prevRanks = {};   // id → rank (to detect position changes)
+    let prevLikes = {};   // id → likes (to detect new likes)
+
+    function fmt(n) {
+      return n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n);
+    }
+
+    function setStatus(connected) {
+      statusEl.className = connected ? 'connected' : 'disconnected';
+      statusTxt.textContent = connected ? 'Live' : 'Getrennt – verbinde neu…';
+    }
+
+    function likeVideo(id) {
+      fetch(`/api/like/${id}`, { method: 'POST' }).catch(() => {});
+    }
+
+    function render(ranking) {
+      maxLikes = ranking[0]?.likes || 1;
+
+      // Build a map for fast lookup
+      const byId = Object.fromEntries(ranking.map(v => [v.id, v]));
+
+      ranking.forEach(video => {
+        const cardId = `card-${video.id}`;
+        let card = document.getElementById(cardId);
+
+        const isNew   = !card;
+        const moved   = !isNew && prevRanks[video.id] !== video.rank;
+        const gotLike = !isNew && prevLikes[video.id] !== video.likes;
+
+        if (isNew) {
+          card = document.createElement('div');
+          card.id = cardId;
+          card.className = 'card';
+          card.innerHTML = `
+            <div class="rank-badge"></div>
+            <div class="thumbnail">${video.thumbnail}</div>
+            <div class="info">
+              <div class="title">${video.title}</div>
+              <div class="bar-wrap"><div class="bar"></div></div>
+            </div>
+            <div class="likes-col">
+              <div class="likes-count"></div>
+              <button class="like-btn" onclick="likeVideo(${video.id})">👍 Like</button>
+            </div>
+          `;
+          rankingEl.appendChild(card);
+        }
+
+        // Update rank class
+        card.className = `card rank-${video.rank}`;
+
+        // Flash on new like
+        if (gotLike) {
+          card.classList.add('flash');
+          setTimeout(() => card.classList.remove('flash'), 600);
+        }
+
+        card.querySelector('.rank-badge').textContent = `#${video.rank}`;
+        card.querySelector('.bar').style.width = `${(video.likes / maxLikes) * 100}%`;
+        card.querySelector('.likes-count').textContent = fmt(video.likes);
+
+        prevRanks[video.id] = video.rank;
+        prevLikes[video.id] = video.likes;
+      });
+
+      // Reorder DOM to match ranking
+      ranking.forEach(video => {
+        const card = document.getElementById(`card-${video.id}`);
+        rankingEl.appendChild(card); // moves to end in rank order
+      });
+    }
+
+    function connect() {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      const ws = new WebSocket(`${proto}://${location.host}`);
+
+      ws.addEventListener('open', () => setStatus(true));
+      ws.addEventListener('close', () => {
+        setStatus(false);
+        setTimeout(connect, 2000);
+      });
+      ws.addEventListener('message', e => {
+        const msg = JSON.parse(e.data);
+        if (msg.type === 'ranking') render(msg.data);
+      });
+    }
+
+    connect();
+  </script>
+</body>
+</html>
